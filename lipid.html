@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Statin-Synth: Methodological Review</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #0f172a; --bg-panel: #1e293b; --bg-surface: #334155; 
+            --accent-primary: #38bdf8; --accent-secondary: #f472b6; --accent-mix: #a78bfa;
+            --text-main: #f1f5f9; --text-muted: #94a3b8; --border: #475569;
+            --safe: #34d399; --warn: #fbbf24; --danger: #f87171;
+            --font-mono: 'JetBrains Mono', monospace; --font-sans: 'Inter', sans-serif;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg-deep); color: var(--text-main); font-family: var(--font-sans); height: 100vh; overflow: hidden; display: flex; font-size: 13px; }
+        
+        .app-shell { display: grid; grid-template-columns: 320px 1fr 300px; width: 100%; height: 100%; }
+        
+        /* Sidebar */
+        .sidebar { background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+        .sidebar.right { border-left: 1px solid var(--border); border-right: none; background: var(--bg-deep); }
+        
+        .header { padding: 20px; border-bottom: 1px solid var(--border); }
+        .brand { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: #fff; }
+        .sub-brand { font-family: var(--font-mono); font-size: 0.65rem; color: var(--warn); margin-top: 4px; text-transform: uppercase; }
+
+        .scroll-content { flex: 1; overflow-y: auto; padding: 20px; }
+        .section-title { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 24px 0 10px; display: flex; justify-content: space-between; }
+        
+        /* Sliders & Toggles */
+        .control-group { margin-bottom: 20px; }
+        input[type="range"] { width: 100%; height: 4px; background: #333; border-radius: 2px; -webkit-appearance: none; margin-top: 8px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent-primary); border-radius: 50%; cursor: pointer; }
+        
+        .toggle-group { display: flex; background: var(--bg-surface); padding: 4px; border-radius: 6px; margin-bottom: 15px; }
+        .toggle-btn { flex: 1; background: transparent; border: none; color: var(--text-muted); padding: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border-radius: 4px; transition: all 0.2s; }
+        .toggle-btn.active { background: var(--bg-panel); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+
+        /* Main Viz */
+        .main-stage { flex: 1; background: #020617; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        .viz-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 300px; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .viz-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02); }
+        .viz-title { font-size: 0.75rem; font-weight: 700; color: #fff; }
+        .viz-badge { font-family: var(--font-mono); font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.08); color: var(--text-muted); }
+        
+        .canvas-wrap { flex: 1; position: relative; min-height: 250px; }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+        /* Metrics */
+        .metric-tile { padding: 16px; background: var(--bg-surface); border-radius: 8px; margin-bottom: 12px; border-left: 3px solid transparent; }
+        .metric-tile.danger { border-color: var(--danger); }
+        .metric-tile.warn { border-color: var(--warn); }
+        .metric-tile.safe { border-color: var(--safe); }
+        
+        .m-val { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; color: #fff; margin: 4px 0; }
+        .m-label { font-size: 0.65rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+        .m-desc { font-size: 0.7rem; color: #94a3b8; line-height: 1.4; }
+
+        .console-log { font-family: var(--font-mono); font-size: 0.7rem; color: #71717a; padding: 16px; border-top: 1px solid var(--border); flex: 1; overflow-y: auto; background: #000; }
+        .log-entry { margin-bottom: 8px; display: block; }
+        .log-hl { color: var(--accent-primary); }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <!-- LEFT: CONTROLS -->
+    <aside class="sidebar">
+        <div class="header">
+            <div class="brand">Statin-Synth</div>
+            <div class="sub-brand">Methodology Audit: Byrne '22</div>
+        </div>
+        <div class="scroll-content">
+            <div class="section-title">Outcome Definition</div>
+            <div class="toggle-group">
+                <button class="toggle-btn active" id="btnMACE">Composite (MACE)</button>
+                <button class="toggle-btn" id="btnMortality">Mortality Only</button>
+            </div>
+            <div class="m-desc" style="margin-bottom:15px; font-size:0.65rem;">
+                <strong>MACE:</strong> Standard CTT endpoint (MI, Stroke, Revasc). Strong RRR (~25%).<br>
+                <strong>Mortality:</strong> Byrne focus. Weaker RRR (~10%).
+            </div>
+
+            <div class="section-title">Analysis Mode</div>
+            <div class="toggle-group">
+                <button class="toggle-btn active" id="btnRRR">Relative (RRR)</button>
+                <button class="toggle-btn" id="btnARR">Absolute (ARR)</button>
+            </div>
+
+            <div class="section-title">Population Pooling</div>
+            <div class="control-group">
+                <div class="m-label" style="display:flex; justify-content:space-between;">
+                    <span>Include Low Risk?</span>
+                    <span id="poolVal" style="color:var(--safe)">YES</span>
+                </div>
+                <input type="range" id="poolSlider" min="0" max="1" step="1" value="1">
+                <div class="m-desc" style="margin-top:4px;">Dilution Effect: Adding primary prevention trials (blue) reduces the pooled average ARR.</div>
+            </div>
+
+            <div class="section-title">Time Horizon</div>
+            <div class="control-group">
+                <div class="m-label" style="display:flex; justify-content:space-between;">
+                    <span>Duration</span>
+                    <span id="timeVal" style="color:var(--accent-primary)">5 Years</span>
+                </div>
+                <input type="range" id="timeSlider" min="2" max="20" step="0.5" value="5">
+                <div class="m-desc" style="margin-top:4px;">Standardizes benefit accumulation. Byrne et al. used median trial duration (~4.4y).</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CENTER: VISUALIZATION -->
+    <main class="main-stage">
+        <!-- TOP: THE RISK SLOPE -->
+        <div class="viz-card" style="flex: 2;">
+            <div class="viz-header">
+                <span class="viz-title" id="mainVizTitle">Meta-Regression: Baseline Risk vs. Benefit</span>
+                <span class="viz-badge" id="mainVizBadge">Slope Analysis</span>
+            </div>
+            <div class="canvas-wrap"><canvas id="mainCanvas"></canvas></div>
+        </div>
+
+        <!-- BOTTOM: POOLING TANK -->
+        <div class="viz-card" style="flex: 1; min-height: 200px;">
+            <div class="viz-header">
+                <span class="viz-title">The Dilution Effect (Pooled Average)</span>
+                <span class="viz-badge">Average Bias</span>
+            </div>
+            <div class="canvas-wrap"><canvas id="poolCanvas"></canvas></div>
+        </div>
+    </main>
+
+    <!-- RIGHT: DIAGNOSTICS -->
+    <aside class="sidebar right">
+        <div class="header">
+            <div class="brand" style="font-size: 0.9rem;">Statistical Audit</div>
+        </div>
+        
+        <div class="metric-tile safe" id="boxRRR">
+            <div class="m-label">Pooled RRR</div>
+            <div class="m-val" id="valRRR">--</div>
+            <div class="m-desc">Proportional reduction. Constant across risk groups.</div>
+        </div>
+
+        <div class="metric-tile danger" id="boxARR">
+            <div class="m-label">Pooled ARR</div>
+            <div class="m-val" id="valARR">--</div>
+            <div class="m-desc">Absolute benefit. Highly sensitive to pooling strategy.</div>
+        </div>
+
+        <div class="metric-tile warn" id="boxNNT">
+            <div class="m-label">NNT (Number Needed)</div>
+            <div class="m-val" id="valNNT">--</div>
+            <div class="m-desc">Inverse of ARR. Shifts dramatically in Byrne's analysis.</div>
+        </div>
+
+        <div class="console-log" id="consoleLog">
+            <span class="log-entry">> Initializing Audit...</span>
+            <span class="log-entry">> Loading CTT Reference Data...</span>
+        </div>
+    </aside>
+</div>
+
+<script>
+    // === DATA: VALIDATED TRIAL PARAMETERS (Standardized to 5-Year Risk) ===
+    // 'mace_risk': 5-year risk of Major Vascular Events (Composite)
+    // 'mort_risk': 5-year risk of All-Cause Mortality (approx)
+    // 'rrr_mace': RRR for Composite (~20-25%)
+    // 'rrr_mort': RRR for Mortality (~9-12%)
+    
+    const TRIALS = [
+        { id: '4S', name: '4S', type: 'sec', mace_risk: 0.28, mort_risk: 0.12, rrr_mace: 0.30, rrr_mort: 0.30, n: 4444 }, // 4S had huge mortality benefit
+        { id: 'LIPID', name: 'LIPID', type: 'sec', mace_risk: 0.15, mort_risk: 0.11, rrr_mace: 0.24, rrr_mort: 0.22, n: 9014 },
+        { id: 'HPS', name: 'HPS', type: 'mix', mace_risk: 0.19, mort_risk: 0.13, rrr_mace: 0.24, rrr_mort: 0.13, n: 20536 },
+        { id: 'WOSCOPS', name: 'WOSCOPS', type: 'prim', mace_risk: 0.079, mort_risk: 0.04, rrr_mace: 0.31, rrr_mort: 0.22, n: 6595 },
+        { id: 'AFCAPS', name: 'AFCAPS', type: 'prim', mace_risk: 0.055, mort_risk: 0.03, rrr_mace: 0.37, rrr_mort: 0.01, n: 6605 }, // Minimal mort benefit
+        { id: 'ASCOT', name: 'ASCOT', type: 'prim', mace_risk: 0.050, mort_risk: 0.04, rrr_mace: 0.36, rrr_mort: 0.13, n: 10305 },
+        { id: 'JUPITER', name: 'JUPITER', type: 'prim', mace_risk: 0.068, mort_risk: 0.035, rrr_mace: 0.44, rrr_mort: 0.20, n: 17802 },
+        { id: 'HOPE3', name: 'HOPE-3', type: 'prim', mace_risk: 0.065, mort_risk: 0.05, rrr_mace: 0.24, rrr_mort: 0.07, n: 12705 }, // Weak mort benefit
+        { id: 'ALLHAT', name: 'ALLHAT', type: 'mix', mace_risk: 0.14, mort_risk: 0.15, rrr_mace: 0.09, rrr_mort: 0.01, n: 10355 }, // The outlier
+        { id: 'MEGA', name: 'MEGA', type: 'prim', mace_risk: 0.025, mort_risk: 0.015, rrr_mace: 0.33, rrr_mort: 0.01, n: 7832 } // Very low risk
+    ];
+
+    let state = {
+        includeLowRisk: true,
+        metric: 'RRR', // 'RRR' or 'ARR'
+        outcome: 'MACE', // 'MACE' or 'MORT'
+        duration: 5.0
+    };
+
+    // === ANALYTICS ENGINE ===
+
+    function calculateStats() {
+        let activeTrials = TRIALS.filter(t => {
+            if (!state.includeLowRisk && t.type === 'prim') return false;
+            return true;
+        });
+
+        let pooledRRR_num = 0, pooledRRR_den = 0;
+        let pooledARR_sum = 0, totalN = 0;
+
+        activeTrials.forEach(t => {
+            const timeScale = state.duration / 5.0; 
+            
+            // Select Risk/RRR based on outcome toggle
+            const baseRisk5y = state.outcome === 'MACE' ? t.mace_risk : t.mort_risk;
+            const rrr = state.outcome === 'MACE' ? t.rrr_mace : t.rrr_mort;
+
+            const risk_t = baseRisk5y * timeScale;
+            
+            // Weighted Average RRR
+            const w = Math.sqrt(t.n); 
+            pooledRRR_num += rrr * w;
+            pooledRRR_den += w;
+
+            // Weighted Average ARR
+            const arr = risk_t * rrr;
+            pooledARR_sum += arr * t.n;
+            totalN += t.n;
+            
+            // Append calc properties for visualization
+            t._vizX = risk_t;
+            t._vizY = state.metric === 'RRR' ? rrr : arr;
+            t._vizType = t.type;
+        });
+
+        const avgRRR = pooledRRR_num / pooledRRR_den;
+        const avgARR = pooledARR_sum / totalN;
+
+        return { avgRRR, avgARR, activeTrials };
+    }
+
+    // === VISUALIZATION ===
+
+    function setupCanvas(id) {
+        const c = document.getElementById(id);
+        const ctx = c.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const r = c.parentElement.getBoundingClientRect();
+        c.width = r.width * dpr; c.height = r.height * dpr;
+        ctx.scale(dpr, dpr);
+        return { ctx, w: r.width, h: r.height };
+    }
+
+    function drawSlope(res) {
+        const {ctx, w, h} = setupCanvas('mainCanvas');
+        ctx.clearRect(0,0,w,h);
+        
+        const pad = {l: 40, r: 20, t: 20, b: 40};
+        
+        // Axes Scales
+        const maxX = 0.35; // Baseline Risk up to 35%
+        const maxY = state.metric === 'RRR' ? 0.6 : 0.15; // ARR zoom
+        
+        const scaleX = (x) => pad.l + (x/maxX) * (w - pad.l - pad.r);
+        const scaleY = (y) => h - pad.b - (y/maxY) * (h - pad.t - pad.b);
+
+        // Draw Axes
+        ctx.strokeStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h-pad.b); ctx.lineTo(w-pad.r, h-pad.b);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter'; ctx.textAlign='center';
+        ctx.fillText(`Baseline ${state.outcome} Risk (${state.duration}y)`, w/2, h-10);
+
+        // Plot Trials
+        res.activeTrials.forEach(t => {
+            const cx = scaleX(t._vizX);
+            const cy = scaleY(t._vizY);
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.sqrt(t.n)/25, 0, Math.PI*2);
+            ctx.fillStyle = t.type === 'sec' ? '#f472b6' : (t.type==='prim' ? '#38bdf8' : '#a78bfa');
+            ctx.fill();
+            
+            // Highlight Outliers
+            if(t.id === 'ALLHAT') {
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth=2; ctx.stroke();
+            } else {
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth=1; ctx.stroke();
+            }
+        });
+
+        // Regression/Trend Line
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2; ctx.setLineDash([5,5]);
+        ctx.beginPath();
+        if (state.metric === 'RRR') {
+            const y = scaleY(res.avgRRR);
+            ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y);
+        } else {
+            // ARR Slope = AvgRRR
+            const slope = res.avgRRR; 
+            ctx.moveTo(scaleX(0), scaleY(0));
+            ctx.lineTo(scaleX(maxX), scaleY(maxX * slope));
+        }
+        ctx.stroke();
+        
+        // Annotations
+        ctx.fillStyle = '#fff'; ctx.textAlign='left';
+        if(state.metric === 'ARR') {
+            if(state.outcome === 'MORT') {
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillText("Byrne Mortality View: Flat Slope", pad.l + 10, pad.t + 20);
+            } else {
+                ctx.fillText("Standard CTT View: Strong Slope", pad.l + 10, pad.t + 20);
+            }
+        }
+    }
+
+    function drawPool(res) {
+        const {ctx, w, h} = setupCanvas('poolCanvas');
+        ctx.clearRect(0,0,w,h);
+        
+        const totalN = res.activeTrials.reduce((a,b)=>a+b.n,0);
+        let x = 0;
+        const barY = h/2 - 20; const barH = 20;
+        
+        // Composition Bar
+        res.activeTrials.forEach(t => {
+            const width = (t.n / totalN) * w;
+            ctx.fillStyle = t.type === 'sec' ? '#f472b6' : (t.type==='prim' ? '#38bdf8' : '#a78bfa');
+            ctx.fillRect(x, barY, width, barH);
+            x += width;
+        });
+
+        // Pointer
+        const scale = (val) => (val / 0.15) * w;
+        const avgX = scale(res.avgARR);
+        
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.moveTo(avgX, barY+30); ctx.lineTo(avgX-6, barY+40); ctx.lineTo(avgX+6, barY+40); ctx.fill();
+        ctx.font='bold 14px Inter'; ctx.textAlign='center';
+        ctx.fillText((res.avgARR*100).toFixed(1) + "%", avgX, barY-10);
+        ctx.font='10px Inter'; ctx.fillStyle='#94a3b8';
+        ctx.fillText("Pooled ARR", avgX, barY-25);
+    }
+
+    // === CONTROL ===
+
+    function run() {
+        const res = calculateStats();
+        
+        document.getElementById('valRRR').innerText = (res.avgRRR * 100).toFixed(0) + "%";
+        document.getElementById('valARR').innerText = (res.avgARR * 100).toFixed(1) + "%";
+        
+        const nnt = res.avgARR > 0 ? Math.round(1 / res.avgARR) : ">1000";
+        document.getElementById('valNNT').innerText = nnt;
+
+        // Visual Diagnostics
+        document.getElementById('boxARR').className = res.avgARR < 0.01 ? 'metric-tile danger' : 'metric-tile safe';
+        
+        const log = document.getElementById('consoleLog');
+        if(state.outcome === 'MORT') {
+            log.innerHTML = `<div class="log-entry log-hl">> Showing Mortality (Byrne). Slope collapsed. ARR minimal.</div>`;
+        } else {
+            log.innerHTML = `<div class="log-entry">> Showing MACE (Standard). Slope robust.</div>`;
+        }
+
+        drawSlope(res);
+        drawPool(res);
+    }
+
+    // === INIT ===
+    function init() {
+        // Inputs
+        document.getElementById('poolSlider').oninput = (e) => {
+            state.includeLowRisk = e.target.value === "1";
+            document.getElementById('poolVal').innerText = state.includeLowRisk ? "YES" : "NO";
+            run();
+        };
+        document.getElementById('timeSlider').oninput = (e) => {
+            state.duration = parseFloat(e.target.value);
+            document.getElementById('timeVal').innerText = state.duration + " Years";
+            run();
+        };
+
+        // Toggles
+        document.getElementById('btnMACE').onclick = (e) => {
+            state.outcome = 'MACE';
+            e.target.classList.add('active'); document.getElementById('btnMortality').classList.remove('active'); run();
+        };
+        document.getElementById('btnMortality').onclick = (e) => {
+            state.outcome = 'MORT';
+            e.target.classList.add('active'); document.getElementById('btnMACE').classList.remove('active'); run();
+        };
+        
+        document.getElementById('btnRRR').onclick = (e) => {
+            state.metric = 'RRR';
+            e.target.classList.add('active'); document.getElementById('btnARR').classList.remove('active'); run();
+        };
+        document.getElementById('btnARR').onclick = (e) => {
+            state.metric = 'ARR';
+            e.target.classList.add('active'); document.getElementById('btnRRR').classList.remove('active'); run();
+        };
+
+        run();
+    }
+    init();
+</script>
+</body>
+</html>
+
