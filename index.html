@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Statin-Synth: Methodological Review</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <!-- fonts removed for offline use -->
     <style>
         :root {
             --bg-deep: #0f172a; --bg-panel: #1e293b; --bg-surface: #334155; 
@@ -163,25 +163,12 @@
     </aside>
 </div>
 
+<script src="engine.js"></script>
 <script>
-    // === DATA: VALIDATED TRIAL PARAMETERS (Standardized to 5-Year Risk) ===
-    // 'mace_risk': 5-year risk of Major Vascular Events (Composite)
-    // 'mort_risk': 5-year risk of All-Cause Mortality (approx)
-    // 'rrr_mace': RRR for Composite (~20-25%)
-    // 'rrr_mort': RRR for Mortality (~9-12%)
-    
-    const TRIALS = [
-        { id: '4S', name: '4S', type: 'sec', mace_risk: 0.28, mort_risk: 0.12, rrr_mace: 0.30, rrr_mort: 0.30, n: 4444 }, // 4S had huge mortality benefit
-        { id: 'LIPID', name: 'LIPID', type: 'sec', mace_risk: 0.15, mort_risk: 0.11, rrr_mace: 0.24, rrr_mort: 0.22, n: 9014 },
-        { id: 'HPS', name: 'HPS', type: 'mix', mace_risk: 0.19, mort_risk: 0.13, rrr_mace: 0.24, rrr_mort: 0.13, n: 20536 },
-        { id: 'WOSCOPS', name: 'WOSCOPS', type: 'prim', mace_risk: 0.079, mort_risk: 0.04, rrr_mace: 0.31, rrr_mort: 0.22, n: 6595 },
-        { id: 'AFCAPS', name: 'AFCAPS', type: 'prim', mace_risk: 0.055, mort_risk: 0.03, rrr_mace: 0.37, rrr_mort: 0.01, n: 6605 }, // Minimal mort benefit
-        { id: 'ASCOT', name: 'ASCOT', type: 'prim', mace_risk: 0.050, mort_risk: 0.04, rrr_mace: 0.36, rrr_mort: 0.13, n: 10305 },
-        { id: 'JUPITER', name: 'JUPITER', type: 'prim', mace_risk: 0.068, mort_risk: 0.035, rrr_mace: 0.44, rrr_mort: 0.20, n: 17802 },
-        { id: 'HOPE3', name: 'HOPE-3', type: 'prim', mace_risk: 0.065, mort_risk: 0.05, rrr_mace: 0.24, rrr_mort: 0.07, n: 12705 }, // Weak mort benefit
-        { id: 'ALLHAT', name: 'ALLHAT', type: 'mix', mace_risk: 0.14, mort_risk: 0.15, rrr_mace: 0.09, rrr_mort: 0.01, n: 10355 }, // The outlier
-        { id: 'MEGA', name: 'MEGA', type: 'prim', mace_risk: 0.025, mort_risk: 0.015, rrr_mace: 0.33, rrr_mort: 0.01, n: 7832 } // Very low risk
-    ];
+    // === DATA + ANALYTICS ENGINE ===
+    // TRIALS table and the pooled-statistics core (computePooled) live in
+    // engine.js — the single, Node-testable source of truth. The inline
+    // duplicates were removed during the 2026-06 revival.
 
     let state = {
         includeLowRisk: true,
@@ -190,46 +177,8 @@
         duration: 5.0
     };
 
-    // === ANALYTICS ENGINE ===
-
     function calculateStats() {
-        let activeTrials = TRIALS.filter(t => {
-            if (!state.includeLowRisk && t.type === 'prim') return false;
-            return true;
-        });
-
-        let pooledRRR_num = 0, pooledRRR_den = 0;
-        let pooledARR_sum = 0, totalN = 0;
-
-        activeTrials.forEach(t => {
-            const timeScale = state.duration / 5.0; 
-            
-            // Select Risk/RRR based on outcome toggle
-            const baseRisk5y = state.outcome === 'MACE' ? t.mace_risk : t.mort_risk;
-            const rrr = state.outcome === 'MACE' ? t.rrr_mace : t.rrr_mort;
-
-            const risk_t = baseRisk5y * timeScale;
-            
-            // Weighted Average RRR
-            const w = Math.sqrt(t.n); 
-            pooledRRR_num += rrr * w;
-            pooledRRR_den += w;
-
-            // Weighted Average ARR
-            const arr = risk_t * rrr;
-            pooledARR_sum += arr * t.n;
-            totalN += t.n;
-            
-            // Append calc properties for visualization
-            t._vizX = risk_t;
-            t._vizY = state.metric === 'RRR' ? rrr : arr;
-            t._vizType = t.type;
-        });
-
-        const avgRRR = pooledRRR_num / pooledRRR_den;
-        const avgARR = pooledARR_sum / totalN;
-
-        return { avgRRR, avgARR, activeTrials };
+        return computePooled(TRIALS, state);
     }
 
     // === VISUALIZATION ===
@@ -346,8 +295,7 @@
         document.getElementById('valRRR').innerText = (res.avgRRR * 100).toFixed(0) + "%";
         document.getElementById('valARR').innerText = (res.avgARR * 100).toFixed(1) + "%";
         
-        const nnt = res.avgARR > 0 ? Math.round(1 / res.avgARR) : ">1000";
-        document.getElementById('valNNT').innerText = nnt;
+        document.getElementById('valNNT').innerText = res.nnt;
 
         // Visual Diagnostics
         document.getElementById('boxARR').className = res.avgARR < 0.01 ? 'metric-tile danger' : 'metric-tile safe';
